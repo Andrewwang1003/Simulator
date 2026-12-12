@@ -2,9 +2,18 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import AuthForm from "@/components/auth/AuthForm";
 import { Card, Container } from "@/components/ui/layout";
+import { getGoogleConfig } from "@/server/env";
 import { getViewer } from "@/server/viewer";
 
 export const metadata: Metadata = { title: "Log in" };
+
+/** Messages for /login?error=google-<reason>, set by the Google callback. */
+const GOOGLE_ERRORS: Record<string, string> = {
+  "google-cancelled": "Google sign-in was cancelled.",
+  "google-expired": "That Google sign-in took too long or was already used. Try again.",
+  "google-unverified": "Your Google account's email isn't verified yet. Verify it with Google, then try again.",
+  "google-unavailable": "Google sign-in isn't available right now. You can still log in with email, or run the simulation without an account.",
+};
 
 function safeNext(value: string | undefined) {
   return value && value.startsWith("/") && !value.startsWith("//") ? value : "/simulations/pid-arm";
@@ -13,9 +22,9 @@ function safeNext(value: string | undefined) {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; mode?: string }>;
+  searchParams: Promise<{ next?: string; mode?: string; error?: string }>;
 }) {
-  const { next: rawNext, mode } = await searchParams;
+  const { next: rawNext, mode, error } = await searchParams;
   const next = safeNext(rawNext);
   if (await getViewer()) redirect(next);
 
@@ -45,7 +54,12 @@ export default async function LoginPage({
           </ul>
         </div>
         <Card className="p-6 shadow-float sm:p-8">
-          <AuthForm next={next} initialMode={mode === "signup" ? "signup" : "login"} />
+          <AuthForm
+            next={next}
+            initialMode={mode === "signup" ? "signup" : "login"}
+            googleEnabled={!!getGoogleConfig()}
+            googleError={error ? GOOGLE_ERRORS[error] : undefined}
+          />
         </Card>
       </Container>
     </div>

@@ -62,6 +62,11 @@ async function checkCredentials(mode: "login" | "signup", email: string, passwor
   const user = await findUserByEmail(email);
   // Always run a hash check so a missing account takes as long as a wrong password.
   const ok = await verifyPassword(password, user?.passwordHash ?? (await dummyHash()));
+  if (user && !user.passwordHash) {
+    // Created through Google and never given a password. (Sign-up already reveals
+    // which emails have accounts, so saying so here leaks nothing new.)
+    throw new CredentialError("This account signs in with Google. Use Continue with Google.");
+  }
   if (!user || !ok) {
     recordFailure(email);
     throw new CredentialError("Email or password is incorrect.");

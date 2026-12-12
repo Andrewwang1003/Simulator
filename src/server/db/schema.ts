@@ -14,8 +14,13 @@ export const users = pgTable("users", {
   id: serial().primaryKey(),
   /** Stored lower-cased. */
   email: text().notNull().unique(),
-  /** scrypt(HMAC(pepper, password), salt). Never the password itself. */
-  passwordHash: text("password_hash").notNull(),
+  /**
+   * scrypt(HMAC(pepper, password), salt). Never the password itself.
+   * Null for accounts created through Google that never set a password.
+   */
+  passwordHash: text("password_hash"),
+  /** Google's stable account id (the ID token's `sub`), once this account has signed in with Google. */
+  googleSub: text("google_sub").unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

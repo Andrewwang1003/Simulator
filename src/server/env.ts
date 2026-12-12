@@ -37,6 +37,17 @@ export function getPepper(): string {
 }
 
 /**
+ * Google sign-in (OAuth client from Google Cloud console). Both values are needed;
+ * when either is missing the "Continue with Google" button is hidden.
+ * The client id is public, the secret is not: keep the master copy in Bitwarden.
+ */
+export function getGoogleConfig(): { clientId: string; clientSecret: string } | null {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  return clientId && clientSecret ? { clientId, clientSecret } : null;
+}
+
+/**
  * Postgres connection string. On Vercel the Neon integration sets it (DATABASE_URL,
  * or POSTGRES_URL on some setups). When unset locally, PGlite is used instead.
  */

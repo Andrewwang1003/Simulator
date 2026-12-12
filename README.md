@@ -95,6 +95,25 @@ Without `PASSWORD_PEPPER`:
 **Keep the pepper stable.** Changing it, or switching from the development pepper to the
 real one, makes every existing password stop matching.
 
+### Google sign-in (optional)
+
+"Continue with Google" appears on the login page when `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET` are both set. To get them:
+
+1. In [Google Cloud console](https://console.cloud.google.com/), create a project, then
+   open **Google Auth Platform**. Set up branding (app name, support email) and choose the
+   **External** audience.
+2. Under **Clients**, create an OAuth client of type **Web application** with these
+   authorized redirect URIs:
+   - `https://<your-app>.vercel.app/auth/google/callback`
+   - `http://localhost:3000/auth/google/callback` (for local development)
+3. Store the client secret in Bitwarden, and set both values in Vercel (Production) and in
+   your Bitwarden project for `npm run dev:bws`.
+
+Google only redirects to registered URIs, so it doesn't work on Vercel preview URLs.
+Someone who signs in with Google using the email of an existing password account is
+linked to that account; accounts made through Google have no password.
+
 Other protections:
 - Session cookies are `httpOnly`, `SameSite=Lax`, and `Secure` in production.
 - Repeated failed logins for one email are rate-limited.

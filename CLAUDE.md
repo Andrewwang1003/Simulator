@@ -74,6 +74,10 @@ This only works because `simulation.ts` imports its types through a relative pat
   - Without it, development uses a built-in insecure pepper with a warning; production refuses, and `authenticate` shows a friendly "accounts unavailable" message.
   - Changing the pepper invalidates every existing hash.
 - **Sessions:** the cookie `pidsim_session` holds a random token. The database stores only its SHA-256.
+- **Google sign-in:** `google.ts` plus the route handlers `app/auth/google/route.ts` (start) and `app/auth/google/callback/route.ts`. It's the OAuth code flow with PKCE, written by hand with no auth library, and it ends in the same `createSession` as password login.
+  - Needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Without both, the button is hidden. The redirect URI is `<origin>/auth/google/callback`, and each origin must be registered in Google Cloud, so Vercel preview URLs don't support Google sign-in.
+  - Users are matched by `users.google_sub`. The first Google login for an email that already has a password account links to it and ends that account's other sessions. Accounts created through Google have `password_hash` null.
+  - Failures redirect to `/login?error=google-<reason>`, and the login page maps each reason to a message.
 - **Rendering:** the root layout reads the session to render the header, so every route is rendered per request.
 - **Simulation contract:** registry components receive `SimulationProps { viewer, savedRuns, initialRun }` from `/simulations/[slug]`.
   - `?run=<id>` loads a saved run, scoped to its owner.
@@ -117,22 +121,19 @@ Last updated 2026-12-11.
   - `.gitignore` excludes every `.env*` file except `.env.example`.
   - The README has a "Deploy to Vercel" section.
 - Typecheck, lint and build pass. The local end-to-end login test passes all 10 steps on PGlite, and the test user was deleted.
-- `git init -b main` has run. **Nothing is committed yet.** `git add --dry-run .` listed 67 files, with no secrets, `data/`, `.next/` or `node_modules/`.
-- The Vercel CLI is **not installed**. The user stopped `npm install --global vercel@latest` before it ran, so ask before installing anything globally.
+- First commit made and pushed to `git@github.com:Andrewwang1003/Simulator.git` (`main` tracks `origin/main`). SSH auth to GitHub already works on this Mac.
+- Live at https://simulator-ten-lake.vercel.app (Vercel team `andrew-fda0`, project `simulator`, auto-deploys from GitHub `main`).
+  - Neon database `simulator-db` connected to all environments (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`). The build log shows `[migrate] database is up to date.`
+  - `PASSWORD_PEPPER` is a sensitive variable for Production and Preview only. Development deliberately has none (local uses PGlite and the dev pepper). **It has no master copy**: it was never saved to Bitwarden, and Vercel won't reveal it. The user chose (2026-12-11) not to rotate it. Recreating the Vercel project or moving hosts would invalidate every password, so rotate it first (Google accounts are unaffected).
+  - Google sign-in: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (sensitive) are set for Production only. The secret's master copy is in the user's Bitwarden vault (a secure note). The OAuth client's redirect URIs are the production and `localhost:3000` callbacks.
+  - curl checks pass: `/`, `/simulations`, `/simulations/pid-arm`, `/login` return 200; `/account` returns 307 to `/login?next=/account`; an unknown slug returns 404.
+- Vercel CLI: the global install fails (npm prefix `/usr/local` needs root), so use `npx vercel@latest …`. This folder is linked (`.vercel/`, gitignored). Never `vercel env pull` into `.env.local`: it would point local dev at the production database.
 
 **Vercel's agent setup guide** (https://vercel.com/get-started.md):
 1. Install the CLI (`npm i -g vercel@latest`), then the user runs `vercel login`. Check with `vercel whoami`.
 2. Optionally run `vercel setup plugin`.
 3. Optionally connect MCP: `vercel mcp --clients "Claude Code"`, or `claude mcp add --transport http vercel --scope user https://mcp.vercel.com`, then authenticate through `/mcp`.
 
-**Next steps** (ask before each git commit or push):
-1. Decide with the user whether to install the Vercel CLI, or to use only GitHub and the vercel.com website.
-2. Make the first commit. The message must end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-3. The user creates an empty GitHub repo. Then `git remote add origin <url>` and `git push -u origin main`.
-4. On vercel.com:
-   - Import the repo.
-   - Storage → Neon, connected to all environments. This sets `DATABASE_URL`.
-   - Settings → Environment Variables → `PASSWORD_PEPPER`, generated with `openssl rand -base64 48`. Keep the master copy in Bitwarden, and never paste it in chat or a file.
-   - Redeploy.
-5. With the user's `*.vercel.app` URL, check with curl that `/`, `/simulations/pid-arm` and `/login` return 200 and that `/account` returns 307. Don't create test accounts in production without asking.
-6. When everything works, delete this section.
+**Next steps:**
+1. The user tries "Continue with Google" on the live site (a real Google sign-in is untested), then saves a run and checks that it appears under /account.
+2. When that works, delete this section.
