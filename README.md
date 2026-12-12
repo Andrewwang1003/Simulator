@@ -1,171 +1,114 @@
 # PID Arm Simulator
 
-Interactive control-systems simulations, starting with a motor-driven arm held at a
-target angle by a PID controller. Built with Next.js (App Router), React, TypeScript,
-Tailwind CSS and Recharts, with optional accounts backed by PostgreSQL (Drizzle ORM).
+**Live site:** https://simulator-ten-lake.vercel.app
 
-Anyone can run the simulations without an account. Logging in only adds saving runs.
+PID control is one of the most common ideas in engineering, and one of the hardest to
+get a feel for from equations alone. This project lets you *play* with it. A motor holds
+an arm up against gravity, and you tune the controller yourself: drag the target, add
+weight, knock the arm, and watch how each setting changes the motion.
 
-## Setup
+This is the **full version** of the project. On top of the simulator it has accounts, so
+you can save the tunings you like and come back to them later.
+
+> **Looking for the lightweight version?**
+> [Simulation-Lab](https://github.com/Andrewwang1003/Simulation-Lab) has the same
+> simulator with no accounts, no database and nothing to configure. It's a static
+> showcase site: a home page that breaks each project down, then the simulation.
+
+## What you can do
+
+- **Tune a PID controller live.** Move the Kp, Ki and Kd sliders and watch the arm, the
+  torque bars and the response chart react as it runs.
+- **Start from presets.** Five presets range from sluggish to unstable, so you can see
+  what "good" and "bad" tuning look like before trying your own.
+- **Push the system.** Change the target angle, add payload at the tip, or kick the arm
+  and see whether the controller recovers.
+- **Read plain-English hints.** A hint box explains what is happening right now, for
+  example why the arm overshoots or why it sags under load.
+- **Save your runs** (optional). Make an account with email and password, or use
+  **Continue with Google**, to save a tuning with its measured results (rise time,
+  overshoot, settling time) and reopen it later.
+
+You never need an account to use the simulator. Logging in only adds saving.
+
+## How your account is protected
+
+- Your password is never stored. Only a salted, peppered scrypt hash is kept, so even
+  someone who stole the database couldn't read it.
+- Google sign-in uses Google's standard secure login flow; this site never sees your
+  Google password.
+- Login cookies can't be read by page scripts, and repeated wrong passwords are
+  rate-limited.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 20.9 or newer.
 
 ```bash
 npm install
-cp .env.example .env.local
 npm run dev
 ```
 
-Then open http://localhost:3000. No database install is needed for local development
-(see [Database](#database)).
+Then open http://localhost:3000. You don't need to install a database: locally, the app
+stores accounts in a small built-in Postgres (PGlite) under `data/`.
 
-## Scripts
+Locally, accounts use a built-in development pepper, which is fine for trying things out.
+Google sign-in only appears when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set.
 
-| Script                | What it does                                                      |
-| --------------------- | ----------------------------------------------------------------- |
-| `npm run dev`         | Start the dev server                                              |
-| `npm run dev:bws`     | Start the dev server with secrets injected by Bitwarden           |
-| `npm run build`       | Apply database migrations (if `DATABASE_URL` is set), then build  |
-| `npm run start`       | Serve the production build                                        |
-| `npm run start:bws`   | Serve the production build with secrets injected by Bitwarden     |
-| `npm run lint`        | Run ESLint                                                        |
-| `npm run typecheck`   | Run the TypeScript checker                                        |
-| `npm run db:migrate`  | Apply migrations in `drizzle/` to the `DATABASE_URL` database     |
-| `npm run db:generate` | Turn schema changes into a new SQL migration in `drizzle/`        |
-| `npm run db:studio`   | Browse the database in Drizzle Studio (needs `DATABASE_URL`)      |
-| `npm run db:report`   | Print every saved run with its user, simulation and gains         |
+| Command               | What it does                                                |
+| --------------------- | ----------------------------------------------------------- |
+| `npm run dev`         | Start the site on http://localhost:3000                     |
+| `npm run dev:bws`     | Same, with real secrets loaded from Bitwarden               |
+| `npm run build`       | Build for production (also updates the database)            |
+| `npm run start`       | Serve the production build                                  |
+| `npm run lint`        | Check the code style                                        |
+| `npm run typecheck`   | Check the TypeScript types                                  |
+| `npm run db:report`   | List every saved run: who ran it, with which gains          |
+| `npm run db:generate` | After changing the database schema, create a new migration  |
+| `npm run db:migrate`  | Apply migrations to the database in `DATABASE_URL`          |
+| `npm run db:studio`   | Browse the database in your browser (needs `DATABASE_URL`)  |
 
-## Database
+## Put it online
 
-PostgreSQL through [Drizzle ORM](https://orm.drizzle.team). The schema in
-`src/server/db/schema.ts` has three tables:
+The live site runs on Vercel's free plan, with a free Neon Postgres database.
 
-| Table             | Holds                                                                      |
-| ----------------- | -------------------------------------------------------------------------- |
-| `users`           | email, password hash (never the password)                                  |
-| `sessions`        | SHA-256 of each login cookie, owner, expiry                                |
-| `simulation_runs` | who (`user_id`) ran which simulation (`simulation_slug`), with `params` (Kp, Ki, Kd, payload, target) and `results` (rise time, overshoot, settling time, error) as JSON |
-
-- **Without `DATABASE_URL`** the app uses [PGlite](https://pglite.dev), which is real
-  Postgres running in-process, stored in `data/pglite/` (gitignored). Nothing to install.
-  PGlite allows one process at a time, so stop `npm run dev` before `npm run db:report`.
-- **With `DATABASE_URL`** (e.g. `postgres://user:pass@host:5432/pid_sim`) it connects to
-  that server instead. Same schema, same queries.
-- **Migrations** live in `drizzle/`.
-  - With Postgres they're applied by `npm run build`, so on every Vercel deploy, or by
-    hand with `npm run db:migrate`.
-  - PGlite applies them itself on first use.
-  - After editing the schema, run `npm run db:generate` and commit the new migration.
-
-To see what was run and by whom:
-
-```bash
-npm run db:report
-```
-
-## Accounts and Bitwarden
-
-Passwords are **hashed, not encrypted**: there is no key that turns a stored value back
-into a password. Each one is stored as `scrypt(HMAC-SHA256(pepper, password), salt)`:
-
-- **salt**: random per user, stored with the hash.
-- **pepper**: one server-wide secret that is **never stored in the database**. It lives in
-  Bitwarden Secrets Manager, so a stolen database alone can't be brute-forced.
-
-To set up Bitwarden Secrets Manager:
-
-1. Install the Bitwarden Secrets Manager CLI (`bws`).
-2. In Bitwarden Secrets Manager, create a project and add these secrets:
-   - `PASSWORD_PEPPER`: a random value of at least 32 characters, for example from
-     `openssl rand -base64 48`.
-   - `DATABASE_URL` (optional): your Postgres connection string.
-3. Create a machine account with access to that project and copy its access token.
-4. Run with the token in your shell environment (not in a file):
-
-   ```bash
-   export BWS_ACCESS_TOKEN=...   # from step 3
-   npm run dev:bws               # or: npm run build && npm run start:bws
-   ```
-
-   `bws run` injects each secret as an environment variable for that process only.
-
-Without `PASSWORD_PEPPER`:
-- **In development**, an insecure built-in pepper is used and a warning is logged.
-- **In production**, sign-up and login are refused with a clear server error, and the
-  simulator keeps working for everyone.
-
-**Keep the pepper stable.** Changing it, or switching from the development pepper to the
-real one, makes every existing password stop matching.
-
-### Google sign-in (optional)
-
-"Continue with Google" appears on the login page when `GOOGLE_CLIENT_ID` and
-`GOOGLE_CLIENT_SECRET` are both set. To get them:
-
-1. In [Google Cloud console](https://console.cloud.google.com/), create a project, then
-   open **Google Auth Platform**. Set up branding (app name, support email) and choose the
-   **External** audience.
-2. Under **Clients**, create an OAuth client of type **Web application** with these
-   authorized redirect URIs:
+1. **Import the repo into Vercel.** At vercel.com, choose Add New → Project and pick
+   this repository. Keep the default settings.
+2. **Add a database.** In the Vercel project, open Storage → Create Database → Neon, and
+   connect it to all environments.
+3. **Add the password pepper.** Generate one with `openssl rand -base64 48`, save it in
+   your password manager, and add it in Vercel under Settings → Environment Variables as
+   `PASSWORD_PEPPER`. Keep the same value forever: changing it stops every existing
+   password from working.
+4. **Optional: Google sign-in.** In [Google Cloud console](https://console.cloud.google.com/),
+   open Google Auth Platform, set up branding with an External audience, and create a
+   **Web application** client with these redirect URIs:
    - `https://<your-app>.vercel.app/auth/google/callback`
-   - `http://localhost:3000/auth/google/callback` (for local development)
-3. Store the client secret in Bitwarden, and set both values in Vercel (Production) and in
-   your Bitwarden project for `npm run dev:bws`.
+   - `http://localhost:3000/auth/google/callback`
 
-Google only redirects to registered URIs, so it doesn't work on Vercel preview URLs.
-Someone who signs in with Google using the email of an existing password account is
-linked to that account; accounts made through Google have no password.
+   Add its Client ID and Client secret in Vercel as `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET`. Google sign-in doesn't work on Vercel preview links, because
+   Google only accepts the addresses you register.
+5. **Redeploy** from the Deployments tab. From then on, every push to `main` deploys
+   automatically.
 
-Other protections:
-- Session cookies are `httpOnly`, `SameSite=Lax`, and `Secure` in production.
-- Repeated failed logins for one email are rate-limited.
-- A wrong email and a wrong password take the same time and show the same message.
+If the database or pepper is missing, the simulator still works for everyone. Only
+sign-up and login show "Accounts are unavailable".
 
-## Deploy to Vercel (free)
-
-The app runs on Vercel's free Hobby plan, with a free Neon Postgres database.
-
-1. **Push to GitHub.** Create an empty repository on GitHub (no README), then:
-
-   ```bash
-   git remote add origin https://github.com/<you>/<repo>.git
-   git push -u origin main
-   ```
-
-2. **Import into Vercel.** At vercel.com, choose Add New, then Project, then pick the
-   repository. Vercel detects Next.js; keep the default settings.
-3. **Add the database.** In the Vercel project, open Storage, choose Create Database,
-   then Neon. Connect it to all environments. This sets `DATABASE_URL` (and
-   `DATABASE_URL_UNPOOLED`, which migrations use) for you.
-4. **Add the password pepper.** Generate one on your machine with `openssl rand -base64 48`.
-   - Save it in Bitwarden Secrets Manager as `PASSWORD_PEPPER`. That's the master copy.
-   - Add the same value in Vercel under Settings, then Environment Variables, as
-     `PASSWORD_PEPPER` for all environments.
-   - Don't put it in any file in the repository.
-5. **Redeploy.** Go to Deployments, open the latest one, and choose Redeploy. The build
-   applies the database migrations, then the site is live.
-
-After that, every push to `main` redeploys automatically.
-
-If the database isn't connected yet, the site still works for everyone; only sign-up and
-login show "Accounts are unavailable".
-
-On Vercel, the failed-login limit is kept in memory per server instance, so it's weaker
-than on a single server. It's fine for a small project, and a shared store such as
-Redis can replace it later.
-
-## Layout
+## What's inside
 
 ```
 src/
-  app/                     routes: / (landing), /simulations, /simulations/[slug], /login, /account
-  components/ui/           design-system pieces (Button, Section, Card, BrowserFrame...)
-  components/landing/      landing page sections
-  components/site/         header and footer
-  components/auth/, runs/  login form, saved-runs panel
-  server/                  server-only code: db (Drizzle schema + connection), auth, sessions, runs
-  simulations/registry.ts  list of simulations; add an entry to add a simulation
-  simulations/pid-arm/     the PID arm: engine, hook, config, UI components
-drizzle/                   generated SQL migrations
-scripts/db-report.mjs      "who ran what" report
+  app/                     pages: home, /simulations, /simulations/[slug], /login, /account
+                           and the Google sign-in routes under /auth/google
+  simulations/pid-arm/     the PID arm: physics engine, controller, settings, UI
+  simulations/registry.ts  the list of simulations; add an entry to add a new one
+  components/              home page sections, header and footer, login form, saved runs
+  server/                  server-only code: database, accounts, sessions, saved runs
+drizzle/                   database migrations
 ```
 
-The simulations run entirely in the browser. The server only handles accounts and saved runs.
+The simulation itself runs entirely in your browser. The server only handles accounts
+and saved runs.
+
+Built with Next.js, React, TypeScript, Tailwind CSS, Recharts and PostgreSQL (Drizzle ORM).
