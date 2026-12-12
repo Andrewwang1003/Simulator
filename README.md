@@ -14,6 +14,7 @@ you can save the tunings you like and come back to them later.
 > [Simulation-Lab](https://github.com/Andrewwang1003/Simulation-Lab) has the same
 > simulator with no accounts, no database and nothing to configure. It's a static
 > showcase site: a home page that breaks each project down, then the simulation.
+> Try it live at https://simulation-lab-seven.vercel.app
 
 ## What you can do
 
